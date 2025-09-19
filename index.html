@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>XXV+1</title>
+<style>
+* {box-sizing: border-box; margin:0; padding:0;}
+body, html {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: #fff;
+}
+#bg-video {
+  position: fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  object-fit: cover;
+  z-index: -1;
+  filter: brightness(0.3);
+}
+.container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  border-radius: 12px;
+  padding-bottom: 60px; /* Added to prevent collision with disclaimer on mobile */
+}
+h2 {margin-bottom: 10px; font-size: 28px; text-align: center; color: #fff;}
+.selectors {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+select {
+  padding: 6px 10px;
+  font-size: 16px;
+  border-radius: 6px;
+  border: none;
+}
+.input-group {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+input {
+  padding: 8px 12px;
+  font-size: 16px;
+  border-radius: 6px;
+  border: none;
+  width: 100px;
+  text-align: center;
+}
+label {font-size: 16px; color:#fff;}
+.plot-area {
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  flex:1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+canvas {
+  background: transparent;
+  border: 1px solid #fff;
+  border-radius: 8px;
+  width: 100%;
+  height: 300px; /* Reduced graph height */
+}
+.info {
+  position: absolute;
+  top: -20px;      
+  right: 0px;     
+  min-width: 180px;
+  background: rgba(0,0,0,0.7);
+  padding: 0px;
+  border-radius: 0px;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: 0 0 6px rgba(255,255,255,0.25);
+  z-index: 10;
+}
+.hover-box {
+  position: absolute;
+  background: rgba(0,0,0,0.8);
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  pointer-events: none;
+  display: none;
+  white-space: nowrap;
+  color:#fff;
+}
+.legal-disclaimer {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  font-size: 8px;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  z-index: 1;
+  line-height: 1.2;
+}
+.legal-disclaimer a {color: #ffffff; text-decoration: underline;}
+.side-buttons {
+  position: absolute;
+  top: -65px;
+  left: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 10;
+}
+.side-buttons button {
+  padding: 4px 7px;
+  font-size: 14px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+  background: rgba(255,255,255,0.15);
+  color: #fff;
+  transition: background 0.2s;
+}
+.side-buttons button:hover {background: rgba(255,255,255,0.3);}
+.curve-description {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 14px;
+  color: #fff;
+}
+</style>
+</head>
+<body>
+<video autoplay muted loop id="bg-video">
+<source src="Mainmenu.mp4" type="video/mp4">
+</video>
+<div class="legal-disclaimer">
+<p>
+<strong>Notice of Non-Affiliation and Disclaimer</strong><br/>
+We are not affiliated, associated, authorized, endorsed by, or in any way officially connected with Electronic Arts Inc., or any of its subsidiaries or affiliates. The official Electronic Arts website can be found at <a href="https://www.ea.com/" target="_blank" rel="noopener noreferrer">https://www.ea.com/</a>.<br/>
+The names, images, video, marks, and any related content referencing Madden NFL or Electronic Arts are trademarks or registered trademarks of their respective owners. All assets used in this project are for creative and educational purposes only.
+</p>
+</div>
+<div class="container">
+<h2 id="curveTitle">XXV+1</h2>
+<div class="selectors">
+<select id="categorySelect"><option value="">Select Category</option></select>
+<select id="curveSelect" disabled><option value="">Select Curve</option></select>
+</div>
+<div class="input-group">
+<label for="ratingInput">Enter Rating:</label>
+<input type="number" id="ratingInput" min="0" max="100" step="1" />
+</div>
+<div class="plot-area">
+<canvas id="curveCanvas"></canvas>
+<div class="info" id="infoBox"></div>
+<div class="hover-box" id="hoverBox"></div>
+<div class="side-buttons">
+<button id="mostValBtn">Most Valuable</button>
+<button id="leastValBtn">Least Valuable</button>
+</div>
+</div>
+<div class="curve-description" id="curveDescription"></div>
+</div>
+<script>
+// JSON data (example)
+const curveData = {
+  "SPD Rating": {
+    "Speed Rating Curve": {
+      "xAxis": "Speed Rating",
+      "yAxis": "Actual Speed",
+      "xs": [0, 69, 79, 84, 85, 90, 92, 100],
+      "ys": [0, 0.6, 0.665, 0.785, 0.79488, 0.84, 0.895, 1],
+      "description": "This curve shows how a players speed rating translates into actual speed on the field."
+    }
+  },
+  "AWR Rating": {
+    "Tackle Battle Defender Strip Attempt Awareness Bonus": {
+      "xAxis": "Awareness Rating",
+      "yAxis": "Strip Attempt Bonus",
+      "xs": [0, 62, 100],
+      "ys": [0.01, 0.01, 0.15],
+      "description": "Represents how much of a strip attempt bonus a defender receives during tackle battles at each awareness rating."
+    },
+    "Preplay Targeting Backfield Chance For Enhanced Awareness": {
+      "xAxis": "Awareness Rating",
+      "yAxis": "Enhanced Targeting Chance",
+      "xs": [0, 55, 65, 70, 99],
+      "ys": [0, 0, 0.45, 0.75, 1],
+      "description": "Represents the chance for a backfield blocker to use enhanced block targeting logic at each awareness rating."
+    },
+    "Preplay Targeting Lineman Chance For Enhanced Awareness": {
+      "xAxis": "Awareness Rating",
+      "yAxis": "Enhanced Targeting Chance",
+      "xs": [0, 79, 80, 85, 97, 99],
+      "ys": [0, 0, 0.05, 0.4, 1, 1],
+      "description": "Represents the chance for a backfield blocker to use enhanced block targeting logic at each awareness rating."
+    }
+  },
+  "AGI Rating": {
+    "Agility To Turn Rate Curve": {
+      "xAxis": "Agility Rating",
+      "yAxis": "Turn Rate",
+      "xs": [0, 50, 70, 76, 82, 88, 94, 100],
+      "ys": [0.15, 0.15, 0.4, 0.45, 0.50, 0.55, 0.6, 0.65],
+      "description": "Represents the rate at which a player turns based on the agility rating."
+    }
+  },
+  "ACC Rating": {
+    "Acceleration Rating To Blend": {
+      "xAxis": "Acceleration Rating",
+      "yAxis": "Blend Rate",
+      "xs": [0, 70, 77, 89, 90, 93, 96, 100],
+      "ys": [0, 0.38, 0.59, 0.84, 0.865, 0.895, 0.92, 1],
+      "description": "Represents the rate of acceleration blending based on the players acceleration rating."
+    },
+    "NG Loco Scaler FromRating Starts Bruiser": {
+      "xAxis": "Acceleration Rating",
+      "yAxis": "Starting Loco Scaler",
+      "xs": [0, 50, 70, 75.8, 81.6, 87.4, 93.2, 99],
+      "ys": [-0.07, -0.05, 0, 0.01, 0.02, 0.03, 0.04, 0.05],
+      "description": "Represents the starting acceleration scaler used by bruiser bodytype players at each acceleration rating."
+    },
+    "NG Loco Scaler FromRating Starts Agile": {
+      "xAxis": "Acceleration Rating",
+      "yAxis": "Starting Loco Scaler",
+      "xs": [0, 77, 80, 84, 89, 90, 94.5, 99],
+      "ys": [-0.2, -0.011, -0.005, 0.015, 0.036, 0.048, 0.0735, 0.099],
+      "description": "Represents the starting acceleration scalar used by agile bodytype players at each acceleration rating."
+    },
+    "NG Loco Scaler FromRating Starts QB Bruiser": {
+      "xAxis": "Acceleration Rating",
+      "yAxis": "Starting Loco Scaler",
+      "xs": [0, 52, 74, 90, 92.25, 94.5, 96.75, 99],
+      "ys": [-0.3, -0.1, -0.05, -0.03, -0.0225, -0.015, -0.0075, 0],
+      "description": "Represents the starting acceleration scalar used by bruiser bodytype QBs at each acceleration rating."
+    },
+    "NG Loco Scaler FromRating Starts QB Agile": {
+      "xAxis": "Acceleration Rating",
+      "yAxis": "Starting Loco Scaler",
+      "xs": [0, 70, 80, 90, 92.25, 94.5, 96.75, 99],
+      "ys": [-0.3, -0.1, -0.05, -0.03, -0.0225, -0.015, -0.0075, 0],
+      "description": "Represents the starting acceleration scalar used by agile bodytype QBs at each acceleration rating."
+    }
+  },
+  "COD Rating": {
+    "Change Of Direction Rating To Blend": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Blend Rate",
+      "xs": [0, 25, 50, 60, 70, 80, 90, 100],
+      "ys": [0, 0, 0.05, 0.1, 0.6, 0.7, 0.8, 1],
+      "description": "Represents the rate of change of direction blending based on the players change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Agile NonBC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 70, 80, 90, 92.25, 94.5, 96.75, 99],
+      "ys": [-0.15, -0.05, 0.05, 0.18, 0.21, 0.24, 0.27, 0.3],
+      "description": "Represents the change of direction scalar used by agile bodytype non-ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Agile BC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 70, 80, 85, 90, 96, 97.5, 99],
+      "ys": [-0.2, 0, 0.05, 0.15, 0.255, 0.305, 0.315, 0.325],
+      "description": "Represents the change of direction scalar used by agile bodytype ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Agile Small NonBC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 70, 80, 90, 92.25, 94.5, 96.75, 99],
+      "ys": [-0.15, -0.05, 0.05, 0.18, 0.21, 0.24, 0.27, 0.3],
+      "description": "Represents the change of direction scalar used by agile small bodytype non-ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Agile Small BC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 70, 80, 85, 90, 96, 97.5, 99],
+      "ys": [-0.15, 0, 0.05, 0.15, 0.255, 0.305, 0.315, 0.325],
+      "description": "Represents the change of direction scalar used by agile small bodytype ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Agile Tall NonBC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 70, 80, 90, 92.25, 94.5, 96.75, 99],
+      "ys": [-0.2, -0.05, 0.05, 0.18, 0.21, 0.24, 0.27, 0.3],
+      "description": "Represents the change of direction scalar used by agile tall bodytype non-ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Agile Tall BC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 70, 80, 85, 90, 96, 97.5, 99],
+      "ys": [-0.2, 0, 0.05, 0.15, 0.255, 0.305, 0.315, 0.32],
+      "description": "Represents the change of direction scalar used by agile tall bodytype ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Agile QB": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 70, 80, 85, 90, 93, 96, 99],
+      "ys": [-0.8, -0.3, -0.1, -0.05, -0.025, -0.01666667, -0.008333333, 0],
+      "description": "Represents the change of direction scalar used by agile bodytype QBs at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Bruiser NonBC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 50, 75, 80, 90, 93, 96, 99],
+      "ys": [-0.2, -0.05, 0, 0.04, 0.18, 0.2066667, 0.2333333, 0.26],
+      "description": "Represents the change of direction scalar used by bruiser bodytype non-ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Bruiser BC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 75, 80, 85, 90, 96, 97.5, 99],
+      "ys": [-0.15, 0, 0.045, 0.11, 0.197, 0.26, 0.27, 0.28],
+      "description": "Represents the change of direction scalar used by bruiser bodytype ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Bruiser Quick NonBC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 50, 75, 80, 90, 93, 96, 99],
+      "ys": [-0.2, -0.05, 0, 0.05, 0.18, 0.2, 0.22, 0.24],
+      "description": "Represents the change of direction scalar used by bruiser quick bodytype non-ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Bruiser Quick BC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 75, 80, 85, 90, 96, 97.5, 99],
+      "ys": [-0.15, 0, 0.045, 0.11, 0.197, 0.26, 0.27, 0.28],
+      "description": "Represents the change of direction scalar used by bruiser quick bodytype ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Bruiser Heavy NonBC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 50, 75, 80, 90, 93, 96, 99],
+      "ys": [-0.2, -0.05, 0, 0.04, 0.14, 0.16, 0.18, 0.2],
+      "description": "Represents the change of direction scalar used by bruiser heavy bodytype non-ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Bruiser Heavy BC": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 75, 80, 85, 90, 96, 97.5, 99],
+      "ys": [-0.15, 0, 0.045, 0.11, 0.197, 0.26, 0.27, 0.28],
+      "description": "Represents the change of direction scalar used by bruiser heavy bodytype ballcarriers at each change of direction rating."
+    },
+    "NG Loco Scaler FromRating DrasticTurn Bruiser QB": {
+      "xAxis": "Change Of Direction Rating",
+      "yAxis": "Loco Scaler",
+      "xs": [0, 75, 80, 90, 96, 97, 98, 99],
+      "ys": [-0.8, -0.3, -0.12, -0.05, -0.025, -0.01666667, -0.008333333, 0],
+      "description": "Represents the change of direction scalar used by bruiser bodytype QBs at each change of direction rating."
+    }
+  },
+  "BTK Rating": {
+    "Break Strip Ball Tackle Chance": {
+      "xAxis": "Break Tackle Rating",
+      "yAxis": "Chance to be tackled by strip attempt",
+      "xs": [0, 39, 49, 59, 69, 79, 89, 99],
+      "ys": [.9, .9, .9, .55, .5, .4, .35, .3],
+      "description": "Represents the chance a ball carrier will break a strip tackle by break tackle rating."
+    }
+  },
+  "TUP Rating": {
+    "Pressure Rating Effect": {
+      "xAxis": "Throw Under Pressure Rating",
+      "yAxis": "Amount of TUP Penalty",
+      "xs": [0, 60, 99, 1],
+      "ys": [1, 1, 0.45, 0.45],
+      "description": "Represents how much of the TUP penalty you receive at each rating."
+    },
+    "Pressure Rating Ignore Angle": {
+      "xAxis": "Throw Under Pressure Rating",
+      "yAxis": "Valid Impact Angle Cone",
+      "xs": [0, 70, 75, 80, 85, 90, 95, 99],
+      "ys": [.90, .90, .80, .70, .60, .50, .40, .30],
+      "description": "Players with higher throw under pressure ratings ignore pressure entirely from wider angles."
+    }
+  },
+  "THP Rating": {
+    "Throw Power Percentage Rating Curve": {
+      "xAxis": "Throw Power Rating",
+      "yAxis": "Actual Throw Power",
+      "xs": [0, 29.0795, 51.35983, 75.31381, 89.85355, 94.56067, 100],
+      "ys": [0.400442, 0.4159292, .4800885, 0.7168142, 0.8650442, 0.9446903, 1],
+      "description": "Shows how a players throw power rating translates into actual throw power on the field."
+    },
+    "Throw Distance From Power": {
+      "xAxis": "Throw Power",
+      "yAxis": "Max Throw Distance",
+      "xs": [0, 50, 100],
+      "ys": [.40, .50, .77],
+      "description": "Shows how a players throw power rating translates into max pass distance on the field."
+    }
+  },
+  "TOR Rating": {
+    "Move Rating Effect": {
+      "xAxis": "Throw On Run Rating",
+      "yAxis": "Amount of TOR Penalty",
+      "xs": [0, 30, 60, 80, 90, 94, 98, 100],
+      "ys": [1, 1, 1, .97, 0.95, 0.90, 0.85, 0.80],
+      "description": "Represents how much of the TOR penalty you receive at each rating."
+    }
+  },
+  "STR Rating": {
+    "ReachTackle Broken Chance Mod Blocker Strength": {
+      "xAxis": "Blocker STR",
+      "yAxis": "Broke Chance Modifier",
+      "xs": [0, 75.96491, 81.40351, 100],
+      "ys": [0, 0.02996255, 0.161048, 0.2509363],
+      "description": "Represents the chance bonus for the ball carrier to break a reach tackle based on the stregnth rating of the blocker."
+    },
+    "ReachTackle Attempt Chance Mod Defender Strength": {
+      "xAxis": "Defender STR",
+      "yAxis": "Attempt Chance Modifier",
+      "xs": [0, 65, 74, 100],
+      "ys": [0, 0, 0.1, 0.5],
+      "description": "Represents the chance bonus for a defender to attempt a reach tackle while engaged in a block based on there stregnth rating."
+    }
+  },
+  "KPW Rating": {
+    "Kicking Power Rating": {
+      "xAxis": "Kick Power Rating",
+      "yAxis": "Actual Kick Power",
+      "xs": [0, 84, 86, 89, 92, 95, 97, 100],
+      "ys": [0, 0.79, 0.83, 0.85, 0.88, .899, .92, .995],
+      "description": "Shows how a players throw power rating translates into actual throw power on the field."
+    }
+  },
+  "Player Weight": {
+    "Blocking Win Chance RunBlock GetEngage WinChance WeightPercent": {
+      "xAxis": "Player Weight",
+      "yAxis": "% Of Max In Calculation",
+      "xs": [150, 151.641, 169.0769, 188.5641, 204.359, 221.5897, 240.6667, 258.9231, 282.718, 315.7436],
+      "ys": [0, 0, 0, 0.1347368, 0.2715789, 0.4273684, 0.608421, 0.7073684, 0.8547369, 1],
+      "description": "Shows how much of the 10% weight factor you receive in blocking based on the players weight."
+    },
+    "Blocking Win Chance Nonengaged FinesseMove WinChance WeightPercent": {
+      "xAxis": "Player Weight",
+      "yAxis": "% Of Max In Calculation",
+      "xs": [150, 188.7692, 211.5385, 224.4615, 250.9231, 273.0769, 287.4359, 300.7692, 321.0769],
+      "ys": [0, 0.6042106, 0.7936842, 0.8842105, 0.9894737, 0.8884211, 0.7305263, 0.0084210524],
+      "description": "Shows how much of the 10% weight factor you receive in blocking based on the players weight."
+    },
+    "Blocking Win Chance Nonengaged PowerMove WinChance WeightPercent": {
+      "xAxis": "Player Weight",
+      "yAxis": "% Of Max In Calculation",
+      "xs": [150, 204.7692, 219.1282, 230, 239.4359, 250.9231, 273.0769, 287.4359, 300.7692],
+      "ys": [0, 0.2631579, 0.44, 0.6463158, 0.8063158, 0.9894737, 0.9326316, 0.8778948, 0.7978947, 0.008421052],
+      "description": "Shows how much of the 20% weight factor you receive in blocking based on the players weight."
+    },
+    "DefensiveSheds Defender Weight Percent For Max Shed Distance": {
+      "xAxis": "Player Weight",
+      "yAxis": "% Of Max Shed Distance",
+      "xs": [0, 148.7179, 265, 357, 496],
+      "ys": [0, 0.8168421, 1, 1, 1],
+      "description": "Shows how the weight of a defender impacts the maximum distance they can shed a block from."
+    }
+  },
+  "MCV Rating": {
+    "Coverage Man Coverage Reaction Time Base Loss": {
+      "xAxis": "Man Coverage Rating",
+      "yAxis": "Reaction Time On Loss",
+      "xs": [0, 80, 100],
+      "ys": [0.45, 0.35, 0.25],
+      "description": "Represents the base man coverage reaction timer in event of DB losing the interaction (vs route run) based on there man coverage rating."
+    },
+    "Coverage Man Coverage Reaction Time Base Win": {
+      "xAxis": "Man Coverage Rating",
+      "yAxis": "Reaction Time On Win",
+      "xs": [0, 50, 90, 100],
+      "ys": [0.07, 0.07, 0, 0],
+      "description": "Represents the base man coverage reaction timer in event of DB winning the interaction (vs route run) based on there man coverage rating."
+    }
+  },
+  "ZCV Rating": {
+    "Break On Arm Movement Chance - Curl Flat Zone": {
+      "xAxis": "Coverage Rating",
+      "yAxis": "Break On Arm Movement Chance",
+      "xs": [0, 60, 70, 75, 80, 85, 90, 100],
+      "ys": [0, 0.55, 0.65, 0.725, 0.8, 0.85, 0.90, 0.95],
+      "description": "Shows how a player's zone coverage rating impacts the chance of breaking on arm movement in curl flat zones."
+    },
+    "Break On Arm Movement Chance - Deep Zone": {
+      "xAxis": "Coverage Rating",
+      "yAxis": "Break On Arm Movement Chance",
+      "xs": [0, 60, 70, 75, 80, 85, 90, 100],
+      "ys": [0, 0.30, 0.40, 0.45, 0.50, 0.55, 0.90, 0.95],
+      "description": "Shows how a player's zone coverage rating impacts the chance of breaking on arm movement in deep zones."
+    },
+    "Break On Arm Movement Chance - Flat zone": {
+      "xAxis": "Coverage Rating",
+      "yAxis": "Break On Arm Movement Chance",
+      "xs": [0, 60, 70, 75, 80, 85, 90, 100],
+      "ys": [0, 0.55, 0.65, 0.725, 0.80, 0.85, 0.90, 0.95],
+      "description": "Shows how a player's zone coverage rating impacts the chance of breaking on arm movement in flat zones."
+    },
+    "Break On Arm Movement Chance - Hook zone": {
+      "xAxis": "Coverage Rating",
+      "yAxis": "Break On Arm Movement Chance",
+      "xs": [0, 60, 70, 75, 80, 85, 90, 100],
+      "ys": [0, 0.55, 0.60, 0.65, 0.7, 0.75, .90, .95],
+      "description": "Shows how a player's zone coverage rating impacts the chance of breaking on arm movement in hook zones."
+    }
+  }
+};
+
+let xs = [], ys = [], xAxisLabel = "", yAxisLabel = "", currentCurve = null, highlightSegment = null;
+const canvas = document.getElementById("curveCanvas");
+const ctx = canvas.getContext("2d");
+const infoBox = document.getElementById("infoBox");
+const input = document.getElementById("ratingInput");
+const hoverBox = document.getElementById("hoverBox");
+const mostValBtn = document.getElementById("mostValBtn");
+const leastValBtn = document.getElementById("leastValBtn");
+const categorySelect = document.getElementById("categorySelect");
+const curveSelect = document.getElementById("curveSelect");
+const curveTitle = document.getElementById("curveTitle");
+const curveDescription = document.getElementById("curveDescription");
+const pad = 50;
+
+// Populate categories
+for (const category in curveData) {
+  const opt = document.createElement("option");
+  opt.value = category;
+  opt.textContent = category;
+  categorySelect.appendChild(opt);
+}
+
+// Event: category select
+categorySelect.addEventListener("change", () => {
+  curveSelect.innerHTML = '<option value="">Select Curve</option>';
+  curveSelect.disabled = true;
+  if (categorySelect.value) {
+    const curves = curveData[categorySelect.value];
+    for (const curveName in curves) {
+      const opt = document.createElement("option");
+      opt.value = curveName;
+      opt.textContent = curveName;
+      curveSelect.appendChild(opt);
+    }
+    curveSelect.disabled = false;
+  }
+  curveDescription.textContent = "";
+});
+
+// Event: curve select
+curveSelect.addEventListener("change", () => {
+  const category = categorySelect.value;
+  const curveName = curveSelect.value;
+  if (category && curveName) {
+    currentCurve = curveData[category][curveName];
+    xs = currentCurve.xs;
+    ys = currentCurve.ys;
+    xAxisLabel = currentCurve.xAxis;
+    yAxisLabel = currentCurve.yAxis;
+    curveTitle.textContent = curveName;
+    input.value = "";
+    highlightSegment = null;
+    resizeCanvas();
+
+    // Show description
+    curveDescription.textContent = currentCurve.description || "";
+  }
+});
+
+// === Mapping ===
+function mapX(x, minX, maxX, w) {
+  return pad + (x - minX)/(maxX-minX)*w;
+}
+function mapY(y, minY, maxY, h) {
+  return canvas.height - pad - (y - minY)/(maxY-minY)*h;
+}
+
+// === Draw curve ===
+function drawCurve(selectedX = null){
+  if (!xs.length) return;
+  const w = canvas.width - pad*2;
+  const h = canvas.height - pad*2;
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // grid
+  ctx.strokeStyle = "rgba(255,255,255,0.1)";
+  ctx.lineWidth = 1;
+  for(let x=minX;x<=maxX;x+=1){
+    const px = mapX(x,minX,maxX,w);
+    ctx.beginPath();
+    ctx.moveTo(px, pad);
+    ctx.lineTo(px, canvas.height-pad);
+    ctx.stroke();
+  }
+  for(let y=minY;y<=maxY+0.001;y+=0.05){
+    const py = mapY(y,minY,maxY,h);
+    ctx.beginPath();
+    ctx.moveTo(pad, py);
+    ctx.lineTo(canvas.width-pad, py);
+    ctx.stroke();
+  }
+
+  // axes
+  ctx.strokeStyle="#fff";
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(pad,pad);
+  ctx.lineTo(pad,canvas.height-pad);
+  ctx.lineTo(canvas.width-pad,canvas.height-pad);
+  ctx.stroke();
+
+  // labels
+  ctx.fillStyle="#fff";
+  ctx.font="10px Arial";
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  for(let x=minX;x<=maxX;x+=10){
+    const px = mapX(x,minX,maxX,w);
+    ctx.fillText(x, px, canvas.height-pad+15);
+  }
+  ctx.textAlign="right";
+  for(let y=minY;y<=maxY+0.001;y+=0.1){
+    const py = mapY(y,minY,maxY,h);
+    ctx.fillText(Math.round(y*100), pad-5, py);
+  }
+
+  // axis titles
+  ctx.fillStyle="#fff";
+  ctx.font="14px Arial";
+  ctx.textAlign="center";
+  ctx.fillText(xAxisLabel, canvas.width/2, canvas.height-10);
+  ctx.save();
+  ctx.translate(15, canvas.height/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText(yAxisLabel, 0,0);
+  ctx.restore();
+
+  // draw curve
+  ctx.strokeStyle="#fff";
+  ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(mapX(xs[0],minX,maxX,w), mapY(ys[0],minY,maxY,h));
+  for(let i=1;i<xs.length;i++){
+    ctx.lineTo(mapX(xs[i],minX,maxX,w), mapY(ys[i],minY,maxY,h));
+  }
+  ctx.stroke();
+
+  // highlight/input/hover logic
+  if(selectedX !== null && highlightSegment===null){
+    infoBox.style.display = "block";
+    let i = 0;
+    while(i < xs.length-1 && selectedX > xs[i+1]) i++;
+    if(i >= xs.length-1) i = xs.length-2;
+    ctx.strokeStyle = "yellow";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(mapX(xs[i],minX,maxX,w), mapY(ys[i],minY,maxY,h));
+    ctx.lineTo(mapX(xs[i+1],minX,maxX,w), mapY(ys[i+1],minY,maxY,h));
+    ctx.stroke();
+    const slope = (ys[i+1] - ys[i]) / (xs[i+1] - xs[i]);
+    const yVal = ys[i] + slope * (selectedX - xs[i]);
+    const rateOfGain = slope * 100;
+    let distToNext, nextRate;
+    if (i < xs.length-2) {
+        nextRate = ((ys[i+2]-ys[i+1])/(xs[i+2]-xs[i+1]))*100;
+        distToNext = Math.round(xs[i+1] - selectedX);
+        if (distToNext === 0) distToNext = "On Point";
+    } else {
+        nextRate = "N/A";
+        distToNext = "N/A";
+    }
+    ctx.strokeStyle = "red";
+    ctx.lineWidth = 2.5;
+    const mx = mapX(selectedX,minX,maxX,w);
+    const my = mapY(yVal,minY,maxY,h);
+    ctx.beginPath();
+    ctx.moveTo(mx - 6, my - 6);
+    ctx.lineTo(mx + 6, my + 6);
+    ctx.moveTo(mx + 6, my - 6);
+    ctx.lineTo(mx - 6, my + 6);
+    ctx.stroke();
+    infoBox.innerHTML = `<div><strong>Rating Value:</strong> ${selectedX.toFixed(0)}</div>
+<div><strong>Actual:</strong> ${(yVal*100).toFixed(2)}</div>
+<div><strong>Ratings to Next ROG:</strong> ${distToNext}</div>
+<div><strong>Current ROG:</strong> ${rateOfGain.toFixed(2)}</div>
+<div><strong>Next ROG:</strong> ${typeof nextRate==="number" ? nextRate.toFixed(2) : nextRate}</div>
+`;
+  } else {
+    infoBox.style.display = "none";
+  }
+
+  // highlight by buttons
+  if(highlightSegment!==null){
+    const {i, type} = highlightSegment;
+    const color = type==="max" ? "lime" : "orange";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(mapX(xs[i],minX,maxX,w), mapY(ys[i],minY,maxY,h));
+    ctx.lineTo(mapX(xs[i+1],minX,maxX,w), mapY(ys[i+1],minY,maxY,h));
+    ctx.stroke();
+    const slope = (ys[i+1] - ys[i]) / (xs[i+1] - xs[i]);
+    const rate = slope*100;
+    const y1=(ys[i]*100).toFixed(2);
+    const y2=(ys[i+1]*100).toFixed(2);
+    const midX = mapX((xs[i]+xs[i+1])/2,minX,maxX,w);
+    const midY = mapY((ys[i]+ys[i+1])/2,minY,maxY,h);
+    let hoverBoxLeft = midX + 15;
+    let hoverBoxTop = midY - hoverBox.offsetHeight - 15;
+    if (hoverBoxLeft + hoverBox.offsetWidth > canvas.width) hoverBoxLeft = midX - hoverBox.offsetWidth - 15;
+    if (hoverBoxTop < 0) hoverBoxTop = midY + 15;
+    hoverBox.style.display="block";
+    hoverBox.style.left = `${hoverBoxLeft}px`;
+    hoverBox.style.top = `${hoverBoxTop}px`;
+    hoverBox.innerHTML = `<strong>${type==="max"?"Most":"Least"} Valuable</strong><br>
+Rating range: ${xs[i].toFixed(0)}–${xs[i+1].toFixed(0)}<br>
+Actual: ${y1}–${y2}<br>
+ROG: ${rate.toFixed(2)} per rating
+`;
+  }
+}
+
+// === Event listeners ===
+input.addEventListener("input", () => {
+  highlightSegment=null;
+  const raw = input.value;
+  if(raw === "") { drawCurve(null); return; }
+  const val = Number(raw);
+  if(!Number.isFinite(val) || val < 0 || val > 100) { drawCurve(null); return; }
+  drawCurve(val);
+});
+canvas.addEventListener("mousemove",(e)=>{
+  if(highlightSegment!==null) return;
+  if (!xs.length) return;
+  infoBox.style.display = "block";
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const w = canvas.width - pad*2;
+  const xVal = Math.min(Math.max(0, (mouseX-pad)/w*(Math.max(...xs)-Math.min(...xs))+Math.min(...xs)),Math.max(...xs));
+  let i=0; while(i<xs.length-1 && xVal>xs[i+1]) i++;
+  if(i>=xs.length-1) i=xs.length-2;
+  const y1=(ys[i]*100).toFixed(2);
+  const y2=(ys[i+1]*100).toFixed(2);
+  const rate=((ys[i+1]-ys[i])*100/(xs[i+1]-xs[i])).toFixed(2);
+  let hoverBoxLeft = e.offsetX + 15;
+  let hoverBoxTop = e.offsetY - hoverBox.offsetHeight - 15;
+  if (hoverBoxLeft + hoverBox.offsetWidth > canvas.width) hoverBoxLeft = e.offsetX - hoverBox.offsetWidth - 15;
+  if (hoverBoxTop < 0) hoverBoxTop = e.offsetY + 15;
+  hoverBox.style.display="block";
+  hoverBox.style.left = `${hoverBoxLeft}px`;
+  hoverBox.style.top = `${hoverBoxTop}px`;
+  hoverBox.innerHTML = `Rating range: ${xs[i].toFixed(0)}–${xs[i+1].toFixed(0)}<br>
+Actual: ${y1}–${y2}<br>
+ROG: ${rate} per rating
+`;
+});
+canvas.addEventListener("mouseleave",()=>{ if(highlightSegment===null) hoverBox.style.display="none"; });
+canvas.addEventListener("click",(e)=>{
+  if (!xs.length) return;
+  highlightSegment=null;
+  infoBox.style.display = "block";
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const w = canvas.width - pad*2;
+  let xVal = Math.min(Math.max(0, (mouseX-pad)/w*(Math.max(...xs)-Math.min(...xs))+Math.min(...xs)),Math.max(...xs));
+  xVal = Math.round(xVal);
+  input.value = xVal;
+  drawCurve(xVal);
+});
+mostValBtn.addEventListener("click", ()=>{
+  if (!xs.length) return;
+  let maxRate=-Infinity, idx=0;
+  for(let i=0;i<xs.length-1;i++){
+    const r=(ys[i+1]-ys[i])*100/(xs[i+1]-xs[i]);
+    if(r>maxRate){maxRate=r; idx=i;}
+  }
+  highlightSegment={i:idx,type:"max"};
+  input.value = "";
+  infoBox.style.display = "none";
+  drawCurve();
+});
+leastValBtn.addEventListener("click", ()=>{
+  if (!xs.length) return;
+  let minRate=Infinity, idx=0;
+  for(let i=0;i<xs.length-1;i++){
+    const r=(ys[i+1]-ys[i])*100/(xs[i+1]-xs[i]);
+    if(r<minRate){minRate=r; idx=i;}
+  }
+  highlightSegment={i:idx,type:"min"};
+  input.value = "";
+  infoBox.style.display = "none";
+  drawCurve();
+});
+
+// Resize canvas
+function resizeCanvas(){
+  canvas.width = canvas.clientWidth;
+  canvas.height = canvas.clientHeight;
+  const curVal = input.value;
+  drawCurve(curVal === "" ? null : Number(curVal));
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+</script>
+</body>
+</html>
